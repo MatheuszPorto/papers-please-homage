@@ -693,6 +693,13 @@ function drawStamp() {
 // so it is created the first time someone presses "Stamp".
 let audio = null;
 
+// Get the audio engine, creating it on first use (also used by desk.js)
+function getAudio() {
+  if (!audio) audio = new AudioContext();
+  audio.resume();                        // wakes it up if the browser paused it
+  return audio;
+}
+
 // Make a buffer of random values = white noise (like radio static)
 function makeNoise(context, seconds) {
   const length = Math.floor(context.sampleRate * seconds);
@@ -792,9 +799,8 @@ stampButton.addEventListener("click", () => {
 
   // Sound: create the audio engine on the first click, then schedule
   // the "thunk" for the exact moment the stamp hits the paper (0.26 s)
-  if (!audio) audio = new AudioContext();
-  audio.resume();                        // wakes it up if the browser paused it
-  playStampSound(audio, audio.currentTime + 0.26);
+  const context = getAudio();
+  playStampSound(context, context.currentTime + 0.26);
 
   animateStamp();
 });

@@ -59,6 +59,8 @@
     dragging: false,
     grabX: 0, grabY: 0,      // where on the paper it was grabbed
     trail: [],               // recent pointer positions, to measure the throw
+    lastX: 0, lastY: 0,      // position on the previous frame (for the sliding sound)
+    scrape: null,            // the sliding sound, while it plays
     open: false,             // opened on the desk, or closed on the counter?
     openW: 0,                // width of the opened paper, measured at start
   }));
@@ -117,6 +119,7 @@
     desk.style.height = "";
     bodies.forEach((b) => {
       b.dragging = false;
+      stopScrape(b);
       b.el.classList.remove("grabbed", "moving", "closed", "opening");
       b.anims?.forEach((a) => a.cancel());
       b.el.style.transformOrigin = "";
@@ -171,6 +174,7 @@
     b.w = b.el.offsetWidth;
     b.h = b.el.offsetHeight;
     if (animate) morph(b, oldW, oldH, fx, fy);
+    if (animate) open ? playOpenSound() : playCloseSound();
   }
 
   /*
@@ -274,6 +278,9 @@
 
       b.el.style.zIndex = ++topZ;         // bring it to the top of the pile
       b.el.classList.add("grabbed");
+      b.lastX = b.x;
+      b.lastY = b.y;
+      startScrape(b);   // the grab is a click, so the browser allows sound now
       start();
     });
 
@@ -295,6 +302,7 @@
       if (!b.dragging) return;
       b.dragging = false;
       b.el.classList.remove("grabbed");
+      stopScrape(b);   // the scrape is the hand's sound: it ends with the drag
       // Speed at the moment of letting go (zero if the hand had stopped)
       handSpeed(b, event.timeStamp);
       start();
@@ -407,12 +415,19 @@
     bodies.forEach((b) => {
       step(b, f);
       draw(b);
+      // Sliding sound: louder the more the paper moved since the last frame
+      const speed = f > 0 ? Math.hypot(b.x - b.lastX, b.y - b.lastY) / f : 0;
+      b.lastX = b.x;
+      b.lastY = b.y;
+      if (b.dragging) updateScrape(b, speed);
+      else stopScrape(b);
     });
 
     if (enabled && bodies.some(isMoving)) {
       requestAnimationFrame(loop);
     } else {
       running = false;   // everything is still: stop until the next grab
+      bodies.forEach(stopScrape);
     }
   }
 
@@ -425,6 +440,189 @@
 
   function clamp(v, min, max) {
     return Math.min(max, Math.max(min, v));
+  }
+
+  /* =========================================================
+     Sounds (synthesized with the Web Audio API, like the stamp
+     in script.js, which also owns the audio engine: getAudio)
+     ========================================================= */
+
+  /*
+    Paper fibres: white noise whose loudness wobbles a little at random,
+    so the scrape sounds grainy instead of like a steady hiss.
+    Made once and looped while a paper slides.
+  */
+  let fibreNoise = null;
+  function paperNoise(context) {
+    if (fibreNoise) return fibreNoise;
+    const length = Math.floor(context.sampleRate * 2);
+    fibreNoise = context.createBuffer(1, length, context.sampleRate);
+    const data = fibreNoise.getChannelData(0);
+    let grain = 0.5;
+    for (let i = 0; i < length; i++) {
+      if (i % 220 === 0) grain = 0.35 + Math.random() * 0.65;   // new grain ~every 5 ms
+      data[i] = (Math.random() * 2 - 1) * grain;
+    }
+    return fibreNoise;
+  }
+
+  /*
+    SLIDING: one looping scrape per dragged paper. Its volume and
+    brightness follow the hand's speed, so a slow drag whispers and a
+    fast one swishes. It goes quiet as soon as the hand stops or lets go.
+  */
+  const SCRAPE_VOLUME = 0.1;
+  const SCRAPE_FULL_SPEED = 18;   // pixels per frame for full volume
+
+  function startScrape(b) {
+    if (b.scrape || typeof getAudio !== "function") return;
+    const context = getAudio();
+    const source = context.createBufferSource();
+    source.buffer = paperNoise(context);
+    source.loop = true;
+    // Bandpass: keeps the papery middle, drops the rumble and the hiss
+    const filter = context.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = 1400;
+    filter.Q.value = 0.7;
+    const gain = context.createGain();
+    gain.gain.value = 0;
+    source.connect(filter).connect(gain).connect(context.destination);
+    // Start the loop at a random spot so two papers never sound identical
+    source.start(0, Math.random() * 2);
+    b.scrape = { context, source, filter, gain };
+  }
+
+  function updateScrape(b, speed) {
+    if (!b.scrape) return;
+    const { context, filter, gain } = b.scrape;
+    const amount = Math.min(1, speed / SCRAPE_FULL_SPEED);
+    const now = context.currentTime;
+    // setTargetAtTime glides to the new value, so the volume never clicks
+    gain.gain.setTargetAtTime(SCRAPE_VOLUME * Math.sqrt(amount), now, 0.015);
+    filter.frequency.setTargetAtTime(1000 + amount * 2400, now, 0.05);
+  }
+
+  function stopScrape(b) {
+    if (!b.scrape) return;
+    const { context, source, gain } = b.scrape;
+    const now = context.currentTime;
+    gain.gain.setTargetAtTime(0, now, 0.02);
+    source.stop(now + 0.12);
+    b.scrape = null;
+  }
+
+  /*
+    OPENING: the document unfolds. A "fwip" of paper (noise whose
+    filter sweeps upward), a few crinkles of the fold, and a soft
+    "flap" as the page lands open on the desk.
+  */
+  function playOpenSound() {
+    if (typeof getAudio !== "function") return;
+    const context = getAudio();
+    const when = context.currentTime;
+    const master = context.createGain();
+    master.gain.value = 1.1;
+    master.connect(context.destination);
+
+    // 1. Fwip: noise through a bandpass that sweeps from low to high
+    const fwip = context.createBufferSource();
+    fwip.buffer = paperNoise(context);
+    const sweep = context.createBiquadFilter();
+    sweep.type = "bandpass";
+    sweep.Q.value = 1.2;
+    sweep.frequency.setValueAtTime(700, when);
+    sweep.frequency.exponentialRampToValueAtTime(3800, when + 0.17);
+    const fwipGain = context.createGain();
+    fwipGain.gain.setValueAtTime(0.0001, when);
+    fwipGain.gain.exponentialRampToValueAtTime(0.9, when + 0.06);
+    fwipGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.22);
+    fwip.connect(sweep).connect(fwipGain).connect(master);
+    fwip.start(when, Math.random() * 1.5, 0.25);
+
+    // 2. Crinkles: a few tiny bright ticks while the fold opens
+    for (let i = 0; i < 3; i++) {
+      const t = when + 0.03 + i * 0.045 + Math.random() * 0.02;
+      const tick = context.createBufferSource();
+      tick.buffer = paperNoise(context);
+      const high = context.createBiquadFilter();
+      high.type = "highpass";
+      high.frequency.value = 3000;
+      const tickGain = context.createGain();
+      tickGain.gain.setValueAtTime(0.35 + Math.random() * 0.2, t);
+      tickGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.018);
+      tick.connect(high).connect(tickGain).connect(master);
+      tick.start(t, Math.random() * 1.5, 0.03);
+    }
+
+    // 3. Flap: a soft, dull puff of air as the page lands
+    const landing = when + 0.2;
+    const flap = context.createBufferSource();
+    flap.buffer = paperNoise(context);
+    const low = context.createBiquadFilter();
+    low.type = "lowpass";
+    low.frequency.value = 600;
+    const flapGain = context.createGain();
+    flapGain.gain.setValueAtTime(0.0001, landing);
+    flapGain.gain.exponentialRampToValueAtTime(1.2, landing + 0.008);
+    flapGain.gain.exponentialRampToValueAtTime(0.0001, landing + 0.1);
+    flap.connect(low).connect(flapGain).connect(master);
+    flap.start(landing, Math.random() * 1.5, 0.12);
+  }
+
+  /*
+    CLOSING: back on the counter the document folds shut. The mirror of
+    opening: a shorter "fwup" whose filter sweeps downward, then the
+    cover claps closed (a dull thud plus a small sharp snap).
+  */
+  function playCloseSound() {
+    if (typeof getAudio !== "function") return;
+    const context = getAudio();
+    const when = context.currentTime;
+    const master = context.createGain();
+    master.gain.value = 1.1;
+    master.connect(context.destination);
+
+    // 1. Fwup: noise through a bandpass that sweeps from high to low
+    const fwup = context.createBufferSource();
+    fwup.buffer = paperNoise(context);
+    const sweep = context.createBiquadFilter();
+    sweep.type = "bandpass";
+    sweep.Q.value = 1.2;
+    sweep.frequency.setValueAtTime(3200, when);
+    sweep.frequency.exponentialRampToValueAtTime(600, when + 0.13);
+    const fwupGain = context.createGain();
+    fwupGain.gain.setValueAtTime(0.0001, when);
+    fwupGain.gain.exponentialRampToValueAtTime(0.7, when + 0.04);
+    fwupGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.15);
+    fwup.connect(sweep).connect(fwupGain).connect(master);
+    fwup.start(when, Math.random() * 1.5, 0.18);
+
+    // 2. Clap: the cover shutting, a low thud...
+    const shut = when + 0.14;
+    const thud = context.createBufferSource();
+    thud.buffer = paperNoise(context);
+    const low = context.createBiquadFilter();
+    low.type = "lowpass";
+    low.frequency.value = 450;
+    const thudGain = context.createGain();
+    thudGain.gain.setValueAtTime(0.0001, shut);
+    thudGain.gain.exponentialRampToValueAtTime(1.5, shut + 0.004);
+    thudGain.gain.exponentialRampToValueAtTime(0.0001, shut + 0.08);
+    thud.connect(low).connect(thudGain).connect(master);
+    thud.start(shut, Math.random() * 1.5, 0.1);
+
+    // ...and a small sharp snap on top
+    const snap = context.createBufferSource();
+    snap.buffer = paperNoise(context);
+    const high = context.createBiquadFilter();
+    high.type = "highpass";
+    high.frequency.value = 2500;
+    const snapGain = context.createGain();
+    snapGain.gain.setValueAtTime(0.4, shut);
+    snapGain.gain.exponentialRampToValueAtTime(0.0001, shut + 0.02);
+    snap.connect(high).connect(snapGain).connect(master);
+    snap.start(shut, Math.random() * 1.5, 0.03);
   }
 
   /* =========================================================
