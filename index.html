@@ -22,7 +22,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
 
-  <link rel="stylesheet" href="style.css">
+  <!--
+    "?v=2" is a version tag: bump it whenever style.css or the scripts change,
+    so browsers download the new files instead of using an old cached copy.
+  -->
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 
@@ -126,8 +130,8 @@
   </footer>
 
   <!-- The script is loaded last, after all the elements above exist -->
-  <script src="script.js"></script>
+  <script src="script.js?v=2"></script>
   <!-- Makes the two panels draggable papers on a desk (wide screens only) -->
-  <script src="desk.js"></script>
+  <script src="desk.js?v=2"></script>
 </body>
 </html>

@@ -59,6 +59,15 @@
     // 2. ...then lift them off the layout and put them back in the same spot
     // on screen, so turning the desk on does not make anything jump.
     desk.classList.add("desk-mode");
+
+    // Safety check: if an old cached style.css without the desk styles was
+    // loaded, moving the panels would break the page, so keep the normal layout.
+    if (getComputedStyle(bodies[0].el).position !== "absolute") {
+      desk.classList.remove("desk-mode");
+      enabled = false;
+      return;
+    }
+
     desk.style.height = Math.max(MIN_DESK_HEIGHT, oldHeight + 160) + "px";
     const deskRect = desk.getBoundingClientRect();
     const starts = rects.map((r) => (
