@@ -1,0 +1,349 @@
+/*
+  Passport Generator - styles
+  Step 2: retro look. Limited palette, pixel fonts, hard edges,
+  no rounded corners and no soft shadows (old 16-bit games had neither).
+*/
+
+/* =========================================================
+   1. PALETTE
+   "Custom properties" (CSS variables) store each colour once,
+   so every rule below reuses the same small set of tones.
+   The same colours will be used in JavaScript for the passport.
+   ========================================================= */
+:root {
+  --ink:        #2a2118;  /* darkest brown: text and outlines        */
+  --umber:      #4a3a28;  /* dark brown: desk / background           */
+  --olive:      #5f5f34;  /* olive green: official accents           */
+  --khaki:      #9c8858;  /* mid tone: borders, muted text           */
+  --parchment:  #d6c495;  /* aged paper                              */
+  --paper:      #ebdfba;  /* light paper: fields, highlights         */
+  --sepia:      #725c3c;  /* mid brown: used only inside the photo   */
+  --red:        #8e3b2c;  /* faded red ink: only for DENIED stamps   */
+
+  /* Fonts: if the web font fails to load, fall back to monospace */
+  --font-title: "Press Start 2P", monospace;
+  --font-body:  "VT323", monospace;
+
+  /* Size of one "fat pixel" used for borders and shadows */
+  --px: 4px;
+}
+
+/* =========================================================
+   2. BASE
+   ========================================================= */
+
+/* Makes width/height include padding and border (easier sizing) */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--font-body);
+  font-size: 22px;            /* VT323 is small, so it needs a bigger size */
+  line-height: 1.2;
+  color: var(--paper);
+
+  /*
+    Desk background: two stripe patterns crossed on top of the umber
+    colour, creating a faint pixel grid, like a worn wooden desk.
+  */
+  background-color: var(--umber);
+  background-image:
+    repeating-linear-gradient(0deg,  rgba(0, 0, 0, 0.12) 0 2px, transparent 2px 8px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px);
+}
+
+/* =========================================================
+   3. HEADER AND FOOTER
+   ========================================================= */
+.site-header {
+  text-align: center;
+  padding: 32px 16px 8px;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--khaki);
+  letter-spacing: 4px;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 12px 0;
+  font-family: var(--font-title);
+  font-size: 28px;
+  font-weight: normal;        /* pixel fonts look wrong when "fake bolded" */
+  color: var(--paper);
+  /* Hard shadow, no blur: a solid copy of the text shifted down-right */
+  text-shadow: var(--px) var(--px) 0 var(--ink);
+}
+
+.subtitle {
+  margin: 0;
+  color: var(--khaki);
+}
+
+.site-footer {
+  text-align: center;
+  padding: 24px 16px;
+  color: var(--khaki);
+  font-size: 18px;
+}
+
+/* =========================================================
+   4. LAYOUT: form and preview side by side
+   ========================================================= */
+.layout {
+  display: flex;
+  flex-wrap: wrap;            /* on narrow screens the panels stack */
+  gap: 24px;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 16px;
+}
+
+/* =========================================================
+   5. PANELS (look like sheets of paper on the desk)
+   ========================================================= */
+.panel {
+  position: relative;         /* lets .form-number sit in the corner */
+  width: 340px;
+  max-width: 100%;
+  padding: 24px;
+  background: var(--parchment);
+  color: var(--ink);
+  border: var(--px) solid var(--ink);
+  /* Hard pixel shadow under the sheet */
+  box-shadow: calc(var(--px) * 2) calc(var(--px) * 2) 0 rgba(0, 0, 0, 0.45);
+}
+
+.panel h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-title);
+  font-size: 14px;
+  font-weight: normal;
+  text-transform: uppercase;
+  /* Double line under the title, like an official form */
+  padding-bottom: 10px;
+  border-bottom: var(--px) double var(--ink);
+}
+
+.form-number {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  margin: 0;
+  font-size: 16px;
+  color: var(--olive);
+  text-transform: uppercase;
+}
+
+.form-note {
+  margin: 8px 0 0;
+  font-size: 18px;
+  color: var(--olive);
+}
+
+/* =========================================================
+   6. FORM FIELDS
+   ========================================================= */
+#passport-form label {
+  display: block;
+  margin-top: 14px;
+  margin-bottom: 4px;
+  font-size: 18px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+#passport-form input,
+#passport-form select {
+  width: 100%;
+  padding: 6px 8px;
+  font-family: var(--font-body);
+  font-size: 22px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 0;           /* square corners everywhere */
+}
+
+/* Names are written in capitals, like on real documents */
+#surname,
+#given-name {
+  text-transform: uppercase;
+}
+
+/* Placeholder text: lighter, so it is not confused with real input */
+#passport-form input::placeholder {
+  color: var(--khaki);
+}
+
+/* The "Choose file" button inside the file input */
+#passport-form input[type="file"]::file-selector-button {
+  margin-right: 10px;
+  padding: 4px 10px;
+  font-family: var(--font-body);
+  font-size: 20px;
+  color: var(--paper);
+  background: var(--olive);
+  border: 2px solid var(--ink);
+  cursor: pointer;
+}
+
+/* Small text under the photo field */
+.photo-status {
+  margin: 6px 0 0;
+  font-size: 18px;
+  color: var(--olive);
+}
+
+/* Error state for the photo message */
+.photo-status.error {
+  color: var(--ink);
+  font-weight: bold;
+}
+
+/* Checkbox and its text on the same line */
+#passport-form label.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-transform: none;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+#passport-form input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--olive); /* colours the tick box with our palette */
+}
+
+/*
+  Keyboard focus: a thick olive outline shows which field is active.
+  Important for people who navigate with the Tab key.
+*/
+#passport-form input:focus-visible,
+#passport-form select:focus-visible {
+  outline: var(--px) solid var(--olive);
+  outline-offset: 2px;
+}
+
+/* =========================================================
+   7. PASSPORT PREVIEW (canvas)
+   ========================================================= */
+/*
+  The preview panel grows to fit the passport.
+  540px = the canvas's real width, so on big screens every canvas
+  pixel matches exactly one screen pixel (the sharpest result).
+*/
+.preview-panel {
+  width: auto;
+  padding: 16px;
+}
+
+#passport-canvas {
+  display: block;
+  width: 540px;
+  max-width: 100%;            /* on phones it shrinks to fit...           */
+  height: auto;               /* ...keeping its proportions               */
+  image-rendering: pixelated; /* enlarge without blurring: crisp pixels   */
+}
+
+/* =========================================================
+   8. BUTTONS
+   ========================================================= */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+button {
+  padding: 8px 14px;
+  font-family: var(--font-body);
+  font-size: 22px;
+  text-transform: uppercase;
+  color: var(--paper);
+  background: var(--olive);
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  /* Hard shadow makes the button look raised */
+  box-shadow: var(--px) var(--px) 0 var(--ink);
+  cursor: pointer;
+}
+
+/* When pressed, the button "sinks": it moves into its shadow */
+button:active {
+  transform: translate(var(--px), var(--px));
+  box-shadow: none;
+}
+
+button:hover {
+  background: var(--umber);
+}
+
+button:focus-visible {
+  outline: var(--px) solid var(--khaki);
+  outline-offset: 2px;
+}
+
+/* The main action stands out: dark ink instead of olive */
+button.primary {
+  background: var(--ink);
+}
+
+button.primary:hover {
+  background: var(--umber);
+}
+
+/*
+  Small "thump" when the stamp hits the paper: the passport shakes
+  for a moment. "@keyframes" lists the positions over time.
+*/
+@keyframes thump {
+  0%   { transform: translate(0, 0); }
+  30%  { transform: translate(0, 3px); }
+  60%  { transform: translate(-2px, -1px); }
+  100% { transform: translate(0, 0); }
+}
+
+#passport-canvas.thump {
+  animation: thump 0.18s steps(3);  /* steps(): jerky, like an old game */
+}
+
+/* =========================================================
+   9. SMALL SCREENS (phones)
+   A "media query" applies these rules only when the screen
+   is 600px wide or less.
+   ========================================================= */
+@media (max-width: 600px) {
+  body {
+    font-size: 20px;
+  }
+
+  h1 {
+    font-size: 18px;
+  }
+
+  .panel {
+    padding: 18px;
+  }
+
+  /* No room in the corner on phones: put the form number on its own line */
+  .form-number {
+    position: static;
+    text-align: right;
+    margin-bottom: 4px;
+  }
+
+  .layout {
+    gap: 24px;
+    padding: 12px;
+  }
+}

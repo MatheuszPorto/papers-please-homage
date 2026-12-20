@@ -1,0 +1,7 @@
+# Local settings for Claude Code (used only for testing on this computer)
+.claude/
+
+# System files that Windows and macOS create on their own
+Thumbs.db
+desktop.ini
+.DS_Store
