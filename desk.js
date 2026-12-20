@@ -5,6 +5,13 @@
   They slide, slow down with friction, bounce off the desk edges and
   tilt a little while flying, then settle straight again.
 
+  The left strip of the desk is the counter, like the booth counter
+  in "Papers, Please". Papers start there closed (a folder and a
+  passport booklet). Drag one onto the desk and it opens; drag it
+  back to the counter and it closes. Closed papers stay on the
+  counter, open papers stay on the desk.
+  Keyboard: focus a paper with Tab and press Enter to open/close it.
+
   Only on wide screens: on phones the panels stay stacked as before.
 */
 
@@ -23,6 +30,9 @@
   const MIN_DESK_HEIGHT = 760;
   const MAX_SPEED = 35;      // pixels per frame
   const SPEED_WINDOW = 100;  // ms of hand movement used to measure the throw
+  const COUNTER_MAX = 320;   // width of the counter strip on the left...
+  const COUNTER_MIN = 210;   // ...narrower only when the window is too tight
+  const WORK_MARGIN = 40;    // free space around the tallest open paper
 
   // Things inside a panel that must keep working normally (not start a drag)
   const INTERACTIVE = "input, select, textarea, button, label, a";
@@ -31,6 +41,13 @@
   let topZ = 1;              // the last paper touched goes on top
   let running = false;       // is the animation loop active?
   let lastTime = 0;
+  let counterW = COUNTER_MAX;// current counter width (see fitCounter)
+
+  // The counter strip (only a picture: the papers decide where they are)
+  const counter = document.createElement("div");
+  counter.className = "counter";
+  counter.setAttribute("aria-hidden", "true");
+  counter.innerHTML = '<p class="counter-label">COUNTER</p>';
 
   // One "body" per panel: its position, speed and tilt
   const bodies = panels.map((el) => ({
@@ -42,6 +59,8 @@
     dragging: false,
     grabX: 0, grabY: 0,      // where on the paper it was grabbed
     trail: [],               // recent pointer positions, to measure the throw
+    open: false,             // opened on the desk, or closed on the counter?
+    openW: 0,                // width of the opened paper, measured at start
   }));
 
   /* =========================================================
@@ -68,21 +87,25 @@
       return;
     }
 
-    desk.style.height = Math.max(MIN_DESK_HEIGHT, oldHeight + 160) + "px";
-    const deskRect = desk.getBoundingClientRect();
-    const starts = rects.map((r) => (
-      { x: r.left - deskRect.left, y: r.top - deskRect.top, w: r.width, h: r.height }
-    ));
+    // The desk must fit the tallest open paper
+    const tallest = Math.max(...rects.map((r) => r.height));
+    desk.style.height = Math.max(MIN_DESK_HEIGHT, tallest + WORK_MARGIN * 2) + "px";
+    document.body.prepend(counter);   // full page height, header to footer
 
+    // Every paper starts closed, lying on the counter one under the other
     bodies.forEach((b, i) => {
-      const s = starts[i];
-      b.w = s.w;
-      b.h = s.h;
-      b.el.style.width = s.w + "px";
-      b.x = s.x;
-      b.y = s.y + 24;        // a small gap under the header
+      b.openW = rects[i].width;
       b.vx = b.vy = b.angle = b.spin = 0;
+      b.el.tabIndex = 0;     // reachable with Tab, opened with Enter
+      setOpen(b, false, false);
       b.el.style.zIndex = ++topZ;
+    });
+    fitCounter();
+    let y = WORK_MARGIN;
+    bodies.forEach((b, i) => {
+      b.x = (counterW - b.w) / 2 + (i % 2 ? 14 : -14);  // a little untidy
+      b.y = y;
+      y += b.h + 32;
       draw(b);
     });
   }
@@ -94,16 +117,139 @@
     desk.style.height = "";
     bodies.forEach((b) => {
       b.dragging = false;
-      b.el.classList.remove("grabbed", "moving");
+      b.el.classList.remove("grabbed", "moving", "closed", "opening");
+      b.anims?.forEach((a) => a.cancel());
+      b.el.style.transformOrigin = "";
+      b.el.removeAttribute("tabindex");
+      b.el.removeAttribute("aria-label");
       b.el.style.transform = "";
       b.el.style.width = "";
       b.el.style.zIndex = "";
     });
+    counter.remove();
+    document.body.style.removeProperty("--counter-w");
   }
 
   function syncMode() {
     if (wideScreen.matches) enable();
     else disable();
+  }
+
+  /* =========================================================
+     Opening and closing
+     ========================================================= */
+
+  /*
+    The counter is as wide as COUNTER_MAX, but on a narrow window it gives
+    up some room so the widest open paper still fits on the desk beside it.
+  */
+  function fitCounter() {
+    const widest = Math.max(...bodies.map((b) => b.openW));
+    counterW = clamp(desk.clientWidth - widest - 24, COUNTER_MIN, COUNTER_MAX);
+    counter.style.width = counterW + "px";
+    document.body.style.setProperty("--counter-w", counterW + "px");
+  }
+
+  // Is this desk point over the counter?
+  function onCounter(x) {
+    return x < counterW;
+  }
+
+  /*
+    Opens or closes a paper. Its size changes, so the paper is re-measured.
+    "animate" plays the unfold / fold animation.
+  */
+  function setOpen(b, open, animate, fx = 0.5, fy = 0.5) {
+    const oldW = b.el.offsetWidth;
+    const oldH = b.el.offsetHeight;
+    b.open = open;
+    b.el.classList.toggle("closed", !open);
+    b.el.style.width = open ? b.openW + "px" : "";
+    if (open) b.el.removeAttribute("aria-label");
+    else b.el.setAttribute("aria-label", "Closed document. Press Enter to open it.");
+
+    b.w = b.el.offsetWidth;
+    b.h = b.el.offsetHeight;
+    if (animate) morph(b, oldW, oldH, fx, fy);
+  }
+
+  /*
+    The change of size is animated as one smooth stretch: the paper starts
+    at its old size and grows (or shrinks) to the new one around the spot
+    the hand is holding. When opening, the cover stays on top for a moment
+    and fades away, so the closed document seems to unfold into the paper.
+  */
+  const MORPH_TIME = 300;   // ms
+
+  function morph(b, oldW, oldH, fx, fy) {
+    if (!b.el.animate) return;                  // very old browser: just switch
+    b.anims?.forEach((a) => a.cancel());        // a quick back-and-forth restarts it
+    b.el.classList.remove("opening");
+
+    const sx = oldW / b.w;
+    const sy = oldH / b.h;
+    b.el.style.transformOrigin = `${(fx * 100).toFixed(1)}% ${(fy * 100).toFixed(1)}%`;
+
+    const grow = b.el.animate(
+      [
+        { scale: `${sx} ${sy}` },
+        { scale: b.open ? "1.025 1.025" : "0.96 0.96", offset: 0.72 },
+        { scale: "1 1" },
+      ],
+      { duration: MORPH_TIME, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" }
+    );
+    b.anims = [grow];
+
+    const cover = b.el.querySelector(".doc-cover");
+    if (b.open) {
+      // The cover lies over the opening paper and fades out early
+      b.el.classList.add("opening");
+      const fade = cover.animate(
+        [{ opacity: 1 }, { opacity: 0 }],
+        { duration: MORPH_TIME * 0.55, easing: "ease-in", fill: "forwards" }
+      );
+      b.anims.push(fade);
+      fade.finished.then(() => b.el.classList.remove("opening"), () => {});
+    } else {
+      // Closing: the cover appears while the paper shrinks into it
+      b.anims.push(cover.animate(
+        [{ opacity: 0.35 }, { opacity: 1 }],
+        { duration: MORPH_TIME * 0.6, easing: "ease-out" }
+      ));
+    }
+  }
+
+  bodies.forEach((b) => {
+    // Keyboard: Enter or Space on the paper itself opens / closes it
+    b.el.addEventListener("keydown", (event) => {
+      if (!enabled || event.target !== b.el) return;
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      const cy = b.y + b.h / 2;
+      setOpen(b, !b.open, true);
+      b.y = cy - b.h / 2;
+      b.x = b.open
+        ? counterW + (desk.clientWidth - counterW - b.w) / 2  // middle of the desk
+        : (counterW - b.w) / 2;                                    // middle of the counter
+      b.el.style.zIndex = ++topZ;
+      keepOnDesk(b, false);
+      draw(b);
+    });
+  });
+
+  /*
+    While dragging, the paper follows the hand across the line:
+    over the counter it closes, over the desk it opens. The spot that
+    was grabbed stays under the hand, in proportion to the new size.
+  */
+  function updateZone(b, p) {
+    const wantOpen = !onCounter(p.x);
+    if (wantOpen === b.open) return;
+    const fx = b.grabX / b.w;
+    const fy = b.grabY / b.h;
+    setOpen(b, wantOpen, true, fx, fy);
+    b.grabX = fx * b.w;
+    b.grabY = fy * b.h;
   }
 
   /* =========================================================
@@ -139,6 +285,7 @@
       b.trail.push({ x: p.x, y: p.y, t: event.timeStamp });
       handSpeed(b, event.timeStamp);
 
+      updateZone(b, p);
       b.x = p.x - b.grabX;
       b.y = p.y - b.grabY;
       keepOnDesk(b, false);
@@ -191,17 +338,21 @@
      Physics
      ========================================================= */
 
-  // Keeps a paper inside the desk; when "bounce" is on, it rebounds
+  /*
+    Keeps a paper inside its zone: open papers on the desk above the
+    counter, closed papers on the counter. When "bounce" is on, it rebounds.
+  */
   function keepOnDesk(b, bounce) {
     // Re-measure: a panel can grow (e.g. when the "Remove stamp" button appears)
     b.w = b.el.offsetWidth;
     b.h = b.el.offsetHeight;
-    const maxX = Math.max(0, desk.clientWidth - b.w);
+    const minX = b.open ? counterW : 0;
+    const maxX = Math.max(minX, (b.open ? desk.clientWidth : counterW) - b.w);
     const maxY = Math.max(0, desk.clientHeight - b.h);
 
-    if (b.x < 0)    { b.x = 0;    if (bounce) { b.vx = -b.vx * BOUNCE; b.spin -= b.vy * 0.3; } }
-    if (b.x > maxX) { b.x = maxX; if (bounce) { b.vx = -b.vx * BOUNCE; b.spin += b.vy * 0.3; } }
+    if (b.x < minX) { b.x = minX; if (bounce) { b.vx = -b.vx * BOUNCE; b.spin -= b.vy * 0.3; } }
     if (b.y < 0)    { b.y = 0;    if (bounce) { b.vy = -b.vy * BOUNCE; b.spin += b.vx * 0.3; } }
+    if (b.x > maxX) { b.x = maxX; if (bounce) { b.vx = -b.vx * BOUNCE; b.spin += b.vy * 0.3; } }
     if (b.y > maxY) { b.y = maxY; if (bounce) { b.vy = -b.vy * BOUNCE; b.spin -= b.vx * 0.3; } }
   }
 
@@ -287,6 +438,7 @@
   // If the window shrinks, push the papers back onto the desk
   window.addEventListener("resize", () => {
     if (!enabled) return;
+    fitCounter();
     bodies.forEach((b) => { keepOnDesk(b, false); draw(b); });
   });
 })();

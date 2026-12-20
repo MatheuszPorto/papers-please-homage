@@ -325,8 +325,8 @@ button.primary:hover {
 .layout.desk-mode {
   position: relative;
   display: block;             /* the flex layout is replaced by free positions */
-  max-width: 1400px;
-  margin: 0 auto;
+  width: 100%;                /* full window width: the counter touches the left edge */
+  margin: 0;
   padding: 0;
   overflow: hidden;           /* a paper thrown hard never leaves the desk */
 }
@@ -335,6 +335,7 @@ button.primary:hover {
   position: absolute;
   top: 0;
   left: 0;
+  z-index: 1;
   cursor: grab;
   touch-action: none;         /* on touch screens, dragging moves the paper, not the page */
   user-select: none;
@@ -365,6 +366,175 @@ button.primary:hover {
 .desk-mode .panel.grabbed {
   cursor: grabbing;
   box-shadow: calc(var(--px) * 5) calc(var(--px) * 5) 0 rgba(0, 0, 0, 0.35);
+}
+
+/* =========================================================
+   9b. THE COUNTER AND THE CLOSED DOCUMENTS (desk.js)
+   The left strip of the desk is the counter. Papers lying there
+   are closed (a folder and a passport booklet); dragged onto the
+   desk they open, dragged back to the counter they close again.
+   ========================================================= */
+
+/* The covers only exist in desk mode */
+.doc-cover,
+.counter {
+  display: none;
+}
+
+/*
+  desk.js puts the counter straight in <body> (only in desk mode), so it
+  runs the whole page height, behind the header and the footer too.
+*/
+body {
+  position: relative;         /* the counter is measured against the page */
+}
+.site-header,
+.site-footer {
+  position: relative;
+  z-index: 1;                 /* their text stays above the counter */
+}
+
+/* In desk mode desk.js sets --counter-w: the header and footer are then
+   centred over the desk area, not across the counter's edge */
+.site-header,
+.site-footer {
+  padding-left: calc(16px + var(--counter-w, 0px));
+}
+
+body > .counter {
+  display: block;
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 0;
+  /* Darker, worn metal top with a thick ledge line */
+  background-color: var(--ink);
+  background-image:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.25) 0 2px, transparent 2px 24px),
+    repeating-linear-gradient(0deg,  rgba(255, 255, 255, 0.03) 0 2px, transparent 2px 6px);
+  border-right: calc(var(--px) * 2) solid var(--khaki);
+  box-shadow: inset calc(var(--px) * -2) 0 0 rgba(0, 0, 0, 0.5),
+              calc(var(--px) * 2) 0 0 rgba(0, 0, 0, 0.35);
+}
+
+.counter-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 36px;                  /* level with the header text */
+  text-align: center;
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 8px;
+  letter-spacing: 2px;
+  color: var(--khaki);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* ----- A closed paper: only its cover shows ----- */
+.desk-mode .panel.closed {
+  padding: 0;
+  background: transparent;
+  border: none;
+  overflow: hidden;
+}
+.desk-mode .panel.closed > :not(.doc-cover) {
+  display: none;              /* the fields keep their values while hidden */
+}
+.desk-mode .form-panel.closed    { width: 168px; height: 216px; }
+.desk-mode .preview-panel.closed { width: 140px; height: 196px; }
+
+.desk-mode .panel.closed .doc-cover,
+.desk-mode .panel.opening .doc-cover {
+  display: flex;
+}
+
+.doc-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  box-sizing: border-box;
+  padding: 16px 10px;
+  text-align: center;
+  border: var(--px) solid var(--ink);
+  pointer-events: none;       /* grabbing the cover grabs the paper */
+}
+
+.cover-small {
+  font-family: var(--font-title);
+  font-size: 7px;
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+.cover-title {
+  font-family: var(--font-title);
+  font-size: 10px;
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+
+/* Folder: khaki card with a tab and a faded stamp */
+.folder-cover {
+  justify-content: flex-start;
+  padding-top: 30px;
+  background: var(--khaki);
+  color: var(--ink);
+  background-image: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 6px);
+}
+.cover-tab {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  padding: 2px 6px;
+  font-family: var(--font-title);
+  font-size: 7px;
+  background: var(--parchment);
+  border: 2px solid var(--ink);
+}
+.cover-stamp {
+  margin-top: 8px;
+  padding: 4px 6px;
+  font-family: var(--font-title);
+  font-size: 7px;
+  text-transform: uppercase;
+  color: var(--red);
+  border: 3px solid var(--red);
+  transform: rotate(-8deg);
+  opacity: 0.8;
+}
+
+/* Passport booklet: olive cover with a pale emblem */
+.passport-cover {
+  background: var(--olive);
+  color: var(--paper);
+  background-image: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0 2px, transparent 2px 6px);
+  /* Spine on the left edge */
+  box-shadow: inset calc(var(--px) * 2) 0 0 rgba(0, 0, 0, 0.35);
+}
+.cover-emblem {
+  width: 36px;
+  height: 36px;
+  border: var(--px) solid var(--paper);
+  transform: rotate(45deg);
+  box-shadow: inset 0 0 0 6px var(--olive), inset 0 0 0 12px var(--paper);
+}
+
+/* Opening / closing is animated by desk.js (a smooth stretch); the
+   cover only needs to stay visible while the paper opens */
+.desk-mode .panel.opening .doc-cover {
+  z-index: 10;
+}
+
+/* Keyboard: a focused paper gets a visible outline */
+.desk-mode .panel:focus-visible {
+  outline: var(--px) solid var(--paper);
+  outline-offset: 2px;
 }
 
 /* =========================================================
