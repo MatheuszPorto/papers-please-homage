@@ -318,7 +318,57 @@ button.primary:hover {
 }
 
 /* =========================================================
-   9. SMALL SCREENS (phones)
+   9. INSPECTION DESK (desk.js)
+   On wide screens the panels become loose papers: desk.js adds
+   "desk-mode" and moves each panel with a transform.
+   ========================================================= */
+.layout.desk-mode {
+  position: relative;
+  display: block;             /* the flex layout is replaced by free positions */
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0;
+  overflow: hidden;           /* a paper thrown hard never leaves the desk */
+}
+
+.desk-mode .panel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  cursor: grab;
+  touch-action: none;         /* on touch screens, dragging moves the paper, not the page */
+  user-select: none;
+  transition: box-shadow 0.1s steps(2);
+}
+
+/*
+  Only while moving: tells the browser to animate the paper as a cached
+  image. Left on all the time, that cached image can keep the text blurry.
+*/
+.desk-mode .panel.moving {
+  will-change: transform;
+}
+
+/* Fields and buttons keep their normal cursor and text selection */
+.desk-mode .panel input,
+.desk-mode .panel select,
+.desk-mode .panel label,
+.desk-mode .panel button {
+  user-select: auto;
+}
+.desk-mode .panel input,
+.desk-mode .panel select { cursor: auto; }
+.desk-mode .panel label   { cursor: default; }
+.desk-mode .panel button  { cursor: pointer; }
+
+/* Picked up: the paper "rises" off the desk, so its shadow gets longer */
+.desk-mode .panel.grabbed {
+  cursor: grabbing;
+  box-shadow: calc(var(--px) * 5) calc(var(--px) * 5) 0 rgba(0, 0, 0, 0.35);
+}
+
+/* =========================================================
+   10. SMALL SCREENS (phones)
    A "media query" applies these rules only when the screen
    is 600px wide or less.
    ========================================================= */
