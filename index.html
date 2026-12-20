@@ -26,7 +26,7 @@
     "?v=2" is a version tag: bump it whenever style.css or the scripts change,
     so browsers download the new files instead of using an old cached copy.
   -->
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 
@@ -138,6 +138,31 @@
       </div>
     </section>
 
+    <!-- A SECRET: the author's thank-you note, sealed in a classified envelope -->
+    <section class="panel secret-panel" aria-labelledby="secret-title">
+      <!-- Closed look on the counter: a sealed envelope marked DO NOT OPEN -->
+      <div class="doc-cover secret-cover" aria-hidden="true">
+        <span class="secret-flap"></span>
+        <span class="secret-seal"></span>
+        <span class="cover-small">Top Secret · Eyes Only</span>
+        <span class="secret-warning">Do not<br>open</span>
+      </div>
+
+      <p class="form-number">File 00-1</p>
+      <p class="secret-band">Top Secret</p>
+      <h2 id="secret-title">Classified Memo</h2>
+      <p class="secret-meta">To: whoever opened this · From: the author</p>
+
+      <div class="secret-body">
+        <p>Hello, my name is Matheus Mendonça and I am a fan of the game <em>Papers, Please</em>.</p>
+        <p>This is a humble tribute, conceived by me and developed with the help of Claude, for everyone who loves this incredible game!</p>
+        <p>Thank you for being here!</p>
+      </div>
+
+      <p class="secret-signature">— Matheus Mendonça</p>
+      <p class="secret-stamp" aria-hidden="true">Declassified</p>
+    </section>
+
   </main>
 
   <footer class="site-footer">
@@ -145,8 +170,8 @@
   </footer>
 
   <!-- The script is loaded last, after all the elements above exist -->
-  <script src="script.js?v=14"></script>
+  <script src="script.js?v=16"></script>
   <!-- Makes the two panels draggable papers on a desk with a counter (wide screens only) -->
-  <script src="desk.js?v=14"></script>
+  <script src="desk.js?v=16"></script>
 </body>
 </html>

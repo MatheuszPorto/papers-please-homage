@@ -7,9 +7,9 @@
 
   The left strip of the desk is the counter, like the booth counter
   in "Papers, Please". Papers start there closed (a folder and a
-  passport booklet). Drag one onto the desk and it opens; drag it
-  back to the counter and it closes. Closed papers stay on the
-  counter, open papers stay on the desk.
+  passport booklet, plus a sealed secret envelope). Drag one onto
+  the desk and it opens; drag it back to the counter and it closes.
+  Closed papers stay on the counter, open papers stay on the desk.
   Keyboard: focus a paper with Tab and press Enter to open/close it.
 
   Only on wide screens: on phones the panels stay stacked as before.
