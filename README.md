@@ -15,8 +15,22 @@ The Grenvald Republic issues your papers in 16-bit style: sepia tones, aged pape
 - **Generate new code**: draws a new code and a new expiry date.
 - **Stamp**: a random `APPROVED` or `DENIED` stamp, with a drop animation and a synthesized "thunk" sound.
 - **Download passport**: saves the passport as a 1080 × 720 PNG.
+- **Inspection desk**: on wide screens the form and the passport become loose papers on a desk (see below).
 - **Responsive**: works on phones as well as computers.
 - **Private**: no server, no uploads, no tracking. Your photo is processed only in your browser.
+
+## The inspection desk
+
+On screens at least 700 px wide, the page turns into an inspector's booth.
+
+- **Draggable papers**: grab a paper anywhere except on a field or a button, and drag it around the desk.
+- **Throwable**: let go while moving and the paper slides on, slows down with friction, bounces off the desk edges, and tilts while it flies before it settles straight again.
+- **The counter**: a dark strip on the left of the desk. Every document starts there closed: the application is a khaki folder and the passport is an olive booklet.
+- **Open and close**: drag a closed document onto the desk and it unfolds. Drag it back to the counter and it folds shut. With the keyboard, focus a document with **Tab** and press **Enter** to open or close it.
+- **Paper sounds**: a grainy scrape while you drag (louder when you move faster), a "fwip" when a document opens, and a clap when it closes.
+- **A secret**: there is a third document on the counter, a sealed envelope stamped **DO NOT OPEN**. You know what to do.
+
+On phones the papers simply stay stacked, already open.
 
 ## How to use
 
@@ -49,9 +63,10 @@ Then open <http://localhost:8000> in your browser.
 ## Project structure
 
 ```
-index.html   page structure: the form, the canvas and the buttons
-style.css    retro look: palette, pixel fonts, layout for phones
+index.html   page structure: the form, the canvas, the buttons and the secret memo
+style.css    retro look: palette, pixel fonts, desk, counter, document covers, phones
 script.js    drawing, photo processing, stamp, sound and download
+desk.js      inspection desk: dragging, throwing, counter, opening and paper sounds
 README.md    this file
 LICENSE      MIT licence
 ```
@@ -83,7 +98,8 @@ If you have never played Papers, Please, go play it.
 ## Credits
 
 - **Fonts**: [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) by CodeMan38 and [VT323](https://fonts.google.com/specimen/VT323) by Peter Hull, both under the [SIL Open Font License](https://openfontlicense.org/), served by Google Fonts.
-- **Sound**: synthesized in the browser with the Web Audio API. No audio files are used.
+- **Sound**: the stamp and every paper sound are synthesized in the browser with the Web Audio API. No audio files are used.
+- **Made by**: Matheus Mendonça, a fan of Papers, Please, with the help of Claude.
 
 ## License
 
